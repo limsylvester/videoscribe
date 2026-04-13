@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VideoScribe — Video to Text</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --surface-2: #f5f5f7;
+      --accent: #0071e3;
+      --accent-h: #0077ed;
+      --green: #34c759;
+      --red: #ff3b30;
+      --orange: #ff9500;
+      --text-1: #1d1d1f;
+      --text-2: #6e6e73;
+      --text-3: #aeaeb2;
+      --border: #d2d2d7;
+      --border-s: #e8e8ed;
+      --shadow: 0 2px 12px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.06);
+      --r-sm: 8px;
+      --r-md: 12px;
+      --r-lg: 16px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text-1);
+      min-height: 100vh;
+      padding: 48px 20px 80px;
+    }
+
+    .container { max-width: 700px; margin: 0 auto; }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 44px; }
+
+    .app-icon {
+      width: 72px; height: 72px;
+      background: linear-gradient(145deg, #0a84ff, #0071e3);
+      border-radius: 20px;
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 28px rgba(0,113,227,0.32);
+    }
+    .app-icon svg { width: 36px; height: 36px; }
+
+    .header h1 {
+      font-size: 34px; font-weight: 700;
+      letter-spacing: -0.6px; color: var(--text-1);
+    }
+    .header p {
+      font-size: 16px; color: var(--text-2);
+      margin-top: 6px; line-height: 1.5;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border-radius: var(--r-lg);
+      padding: 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+
+    .card-head {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 16px; font-weight: 600;
+      color: var(--text-1);
+      display: flex; align-items: center; gap: 10px;
+    }
+
+    .badge {
+      width: 26px; height: 26px;
+      background: var(--accent); color: white;
+      border-radius: 50%; font-size: 12px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .badge.done { background: var(--green); }
+
+    /* ── Toggle link ── */
+    .toggle-link {
+      background: none; border: none; cursor: pointer;
+      color: var(--accent); font-size: 14px; font-weight: 500;
+      font-family: inherit; padding: 4px 8px; border-radius: 6px;
+      transition: background 0.15s;
+    }
+    .toggle-link:hover { background: rgba(0,113,227,0.08); }
+
+    .collapsible { display: none; }
+    .collapsible.open { display: block; }
+
+    /* ── Form ── */
+    .form-group { margin-bottom: 18px; }
+    .form-group:last-child { margin-bottom: 0; }
+
+    label.field-label {
+      display: block;
+      font-size: 11.5px; font-weight: 600;
+      color: var(--text-2); text-transform: uppercase;
+      letter-spacing: 0.6px; margin-bottom: 7px;
+    }
+
+    .hint {
+      font-size: 13px; color: var(--text-2);
+      margin-bottom: 8px; line-height: 1.4;
+    }
+    .hint a { color: var(--accent); text-decoration: none; }
+    .hint a:hover { text-decoration: underline; }
+
+    .input-wrap { position: relative; }
+
+    input[type="text"],
+    input[type="password"],
+    textarea,
+    select {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border-s);
+      border-radius: var(--r-md);
+      font-size: 15px; font-family: inherit;
+      color: var(--text-1); background: var(--surface-2);
+      transition: border-color 0.18s, box-shadow 0.18s;
+      outline: none; appearance: none;
+    }
+
+    input[type="password"] { padding-right: 44px; }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,113,227,0.14);
+    }
+
+    textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+
+    .eye-btn {
+      position: absolute; right: 12px; top: 50%;
+      transform: translateY(-50%);
+      background: none; border: none; cursor: pointer;
+      color: var(--text-3); padding: 4px;
+      display: flex; align-items: center;
+      transition: color 0.15s;
+    }
+    .eye-btn:hover { color: var(--text-2); }
+
+    .save-btn {
+      margin-top: 14px;
+      padding: 10px 20px;
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: var(--r-md);
+      font-size: 14px; font-weight: 600;
+      font-family: inherit; color: var(--text-1);
+      cursor: pointer; transition: all 0.18s;
+    }
+    .save-btn:hover { background: var(--border-s); }
+
+    .keys-ok {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 14px; color: var(--green);
+    }
+
+    .privacy-note {
+      font-size: 12px; color: var(--text-3);
+      margin-top: 10px;
+    }
+
+    /* ── Upload zone ── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--r-lg);
+      padding: 44px 24px;
+      text-align: center; cursor: pointer;
+      transition: all 0.2s; position: relative;
+    }
+    .upload-zone:hover,
+    .upload-zone.over { border-color: var(--accent); background: rgba(0,113,227,0.04); }
+
+    .upload-zone input[type="file"] {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer;
+      width: 100%; height: 100%;
+    }
+
+    .upload-icon {
+      width: 52px; height: 52px;
+      background: var(--surface-2); border-radius: 14px;
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .upload-zone h3 { font-size: 17px; font-weight: 600; margin-bottom: 5px; }
+    .upload-zone p { font-size: 14px; color: var(--text-2); }
+
+    .tag {
+      display: inline-block;
+      background: rgba(0,113,227,0.1); color: var(--accent);
+      font-size: 11.5px; font-weight: 700;
+      padding: 3px 9px; border-radius: 20px;
+      margin: 5px 2px 0;
+    }
+
+    /* ── Video preview ── */
+    .video-preview {
+      display: none; margin-top: 16px;
+      border-radius: var(--r-md); overflow: hidden;
+      border: 1px solid var(--border-s);
+    }
+    .video-preview video {
+      width: 100%; max-height: 220px;
+      object-fit: contain; display: block; background: #000;
+    }
+    .video-meta {
+      padding: 12px 16px; background: var(--surface-2);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .video-name { font-size: 14px; font-weight: 600; }
+    .video-size { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+    .remove-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-3); padding: 4px; border-radius: 6px;
+      display: flex; transition: color 0.15s;
+    }
+    .remove-btn:hover { color: var(--red); }
+
+    /* ── Size warning ── */
+    .size-warn {
+      font-size: 13px; color: var(--orange);
+      margin-top: 10px; display: none;
+      display: flex; align-items: flex-start; gap: 6px;
+    }
+
+    /* ── Options grid ── */
+    .opts {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .opt {
+      padding: 14px 16px;
+      border: 1.5px solid var(--border-s);
+      border-radius: var(--r-md); cursor: pointer;
+      transition: all 0.18s;
+    }
+    .opt:hover { border-color: var(--accent); }
+    .opt.sel { border-color: var(--accent); background: rgba(0,113,227,0.05); }
+    .opt input { display: none; }
+    .opt-name { font-size: 14px; font-weight: 600; display: block; margin-bottom: 3px; }
+    .opt-desc { font-size: 12px; color: var(--text-2); }
+
+    /* ── Process button ── */
+    .process-btn {
+      width: 100%; padding: 16px;
+      background: var(--accent); color: white;
+      border: none; border-radius: var(--r-md);
+      font-size: 17px; font-weight: 600;
+      font-family: inherit; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      transition: all 0.2s;
+    }
+    .process-btn:hover:not(:disabled) {
+      background: var(--accent-h);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 22px rgba(0,113,227,0.30);
+    }
+    .process-btn:active:not(:disabled) { transform: none; }
+    .process-btn:disabled {
+      background: var(--border); color: var(--text-3); cursor: not-allowed;
+    }
+
+    /* ── Progress ── */
+    .progress-steps { display: flex; flex-direction: column; gap: 10px; }
+
+    .p-step {
+      display: flex; align-items: center; gap: 14px;
+      padding: 14px 16px; border-radius: var(--r-md);
+      background: var(--surface-2); transition: all 0.3s;
+    }
+    .p-step.active { background: rgba(0,113,227,0.08); }
+    .p-step.done  { background: rgba(52,199,89,0.08); }
+
+    .p-icon {
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; font-size: 13px; font-weight: 700;
+      background: var(--border-s); color: var(--text-3);
+      transition: all 0.3s;
+    }
+    .p-step.active .p-icon { background: var(--accent); color: white; }
+    .p-step.done  .p-icon { background: var(--green); color: white; }
+
+    .p-label { font-size: 15px; font-weight: 500; }
+    .p-sub   { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+
+    /* ── Spinner ── */
+    .spin {
+      width: 16px; height: 16px;
+      border: 2.5px solid rgba(255,255,255,0.35);
+      border-top-color: white; border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Results ── */
+    .result-block { margin-top: 4px; }
+
+    .result-head {
+      display: flex; align-items: center;
+      justify-content: space-between; margin-bottom: 8px;
+    }
+
+    .result-label {
+      font-size: 11.5px; font-weight: 700;
+      color: var(--text-2); text-transform: uppercase; letter-spacing: 0.6px;
+    }
+
+    .copy-btn {
+      display: flex; align-items: center; gap: 5px;
+      padding: 5px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-s);
+      border-radius: 20px; font-size: 13px; font-weight: 500;
+      color: var(--text-2); cursor: pointer; font-family: inherit;
+      transition: all 0.18s;
+    }
+    .copy-btn:hover { background: var(--border-s); color: var(--text-1); }
+    .copy-btn.ok { color: var(--green); border-color: rgba(52,199,89,0.3); }
+
+    .result-text {
+      background: var(--surface-2); border: 1px solid var(--border-s);
+      border-radius: var(--r-md); padding: 16px;
+      font-size: 14.5px; line-height: 1.75;
+      color: var(--text-1); white-space: pre-wrap;
+      max-height: 280px; overflow-y: auto;
+    }
+
+    hr.divider { border: none; border-top: 1px solid var(--border-s); margin: 20px 0; }
+
+    .copy-all-btn {
+      width: 100%; padding: 14px;
+      background: var(--green); color: white;
+      border: none; border-radius: var(--r-md);
+      font-size: 16px; font-weight: 600; font-family: inherit;
+      cursor: pointer; margin-top: 20px;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all 0.2s;
+    }
+    .copy-all-btn:hover {
+      background: #30b851;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 22px rgba(52,199,89,0.3);
+    }
+
+    /* ── Alert ── */
+    .alert {
+      padding: 12px 15px;
+      border-radius: var(--r-md);
+      font-size: 13.5px; line-height: 1.5;
+      display: flex; align-items: flex-start; gap: 9px;
+      margin-top: 12px;
+    }
+    .alert svg { flex-shrink: 0; margin-top: 1px; }
+    .alert-err { background: rgba(255,59,48,0.08); color: var(--red); border: 1px solid rgba(255,59,48,0.18); }
+    .alert-warn { background: rgba(255,149,0,0.08); color: var(--orange); border: 1px solid rgba(255,149,0,0.18); }
+    .alert-info { background: rgba(0,113,227,0.08); color: var(--accent); border: 1px solid rgba(0,113,227,0.18); }
+
+    /* ── Footer ── */
+    .footer {
+      text-align: center; margin-top: 40px;
+      font-size: 12px; color: var(--text-3); line-height: 1.6;
+    }
+
+    /* ── Fade-in ── */
+    .fade { animation: fadeUp 0.35s ease both; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 480px) {
+      .opts { grid-template-columns: 1fr; }
+      body { padding: 28px 14px 60px; }
+      .header h1 { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="app-icon">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="5" width="14" height="14" rx="2.5" fill="white" fill-opacity="0.9"/>
+        <path d="M16 9.5L21.5 6.5V17.5L16 14.5V9.5Z" fill="white"/>
+        <rect x="5" y="11" width="5" height="1.5" rx="0.75" fill="#0071e3"/>
+        <rect x="5" y="14" width="8" height="1.5" rx="0.75" fill="#0071e3" fill-opacity="0.5"/>
+      </svg>
+    </div>
+    <h1>VideoScribe</h1>
+    <p>Transcribe and summarise your video — ready to paste into any AI.</p>
+  </div>
+
+  <!-- Step 1 — API Keys -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">
+        <span class="badge" id="badge1">1</span>
+        API Keys
+      </div>
+      <button class="toggle-link" id="keysToggleBtn" onclick="toggleKeys()">Configure ▾</button>
+    </div>
+
+    <!-- Keys status (shown when collapsed + saved) -->
+    <div class="keys-ok" id="keysOk" style="display:none;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      API keys saved
+    </div>
+
+    <!-- Collapsible form -->
+    <div class="collapsible" id="keysForm">
+
+      <div class="form-group">
+        <label class="field-label">OpenAI API Key <span style="color:var(--red)">*</span></label>
+        <p class="hint">Required for Whisper transcription. &rarr; <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a></p>
+        <div class="input-wrap">
+          <input type="password" id="openaiKey" placeholder="sk-…" />
+          <button class="eye-btn" onclick="toggleVis('openaiKey')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="field-label">Perplexity API Key <span style="color:var(--text-3)">(optional)</span></label>
+        <p class="hint">Used for summarisation. If blank, OpenAI GPT-4o mini is used instead. &rarr; <a href="https://www.perplexity.ai/settings/api" target="_blank">perplexity.ai</a></p>
+        <div class="input-wrap">
+          <input type="password" id="perplexityKey" placeholder="pplx-…" />
+          <button class="eye-btn" onclick="toggleVis('perplexityKey')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <button class="save-btn" onclick="saveKeys()">Save Keys</button>
+      <p class="privacy-note">🔒 Stored only in your browser's localStorage. Never sent to any third-party server.</p>
+    </div>
+  </div>
+
+  <!-- Step 2 — Upload -->
+  <div class="card">
+    <div class="card-head" style="margin-bottom:16px;">
+      <div class="card-title">
+        <span class="badge" id="badge2">2</span>
+        Upload Video
+      </div>
+    </div>
+
+    <div class="upload-zone" id="uploadZone"
+         ondragover="onDragOver(event)"
+         ondragleave="onDragLeave(event)"
+         ondrop="onDrop(event)">
+      <input type="file" id="fileInput" accept=".mp4,.mov,video/mp4,video/quicktime" onchange="onFileSelect(event)">
+      <div class="upload-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6e6e73" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <h3>Drop your video here</h3>
+      <p>or click to browse</p>
+      <div style="margin-top:12px;">
+        <span class="tag">.MP4</span>
+        <span class="tag">.MOV</span>
+        <span class="tag">Max 25 MB</span>
+      </div>
+    </div>
+
+    <div id="sizeWarn" style="display:none;" class="alert alert-warn" style="margin-top:10px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      File exceeds 25 MB — OpenAI Whisper's limit. Please trim or compress the video first.
+    </div>
+
+    <div class="video-preview" id="videoPreview">
+      <video id="videoPlayer" controls preload="metadata"></video>
+      <div class="video-meta">
+        <div>
+          <div class="video-name" id="vidName">—</div>
+          <div class="video-size" id="vidSize">—</div>
+        </div>
+        <button class="remove-btn" onclick="removeFile()" title="Remove">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 3 — Options -->
+  <div class="card">
+    <div class="card-head" style="margin-bottom:16px;">
+      <div class="card-title">
+        <span class="badge" id="badge3">3</span>
+        Output Options
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="field-label">Summary Style</label>
+      <div class="opts">
+        <label class="opt sel" id="opt-concise">
+          <input type="radio" name="style" value="concise" checked onchange="pickOpt(this)">
+          <span class="opt-name">Concise</span>
+          <span class="opt-desc">Key points and takeaways only</span>
+        </label>
+        <label class="opt" id="opt-detailed">
+          <input type="radio" name="style" value="detailed" onchange="pickOpt(this)">
+          <span class="opt-name">Detailed</span>
+          <span class="opt-desc">Full breakdown with context</span>
+        </label>
+        <label class="opt" id="opt-bullets">
+          <input type="radio" name="style" value="bullets" onchange="pickOpt(this)">
+          <span class="opt-name">Bullet Points</span>
+          <span class="opt-desc">Structured list format</span>
+        </label>
+        <label class="opt" id="opt-actions">
+          <input type="radio" name="style" value="actions" onchange="pickOpt(this)">
+          <span class="opt-name">Action Items</span>
+          <span class="opt-desc">Tasks and follow-ups only</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="field-label">Transcript Language</label>
+      <div class="opts">
+        <label class="opt sel" id="opt-english">
+          <input type="radio" name="lang" value="english" checked onchange="pickLang(this)">
+          <span class="opt-name">Translate to English</span>
+          <span class="opt-desc">Always output English, any input language</span>
+        </label>
+        <label class="opt" id="opt-original">
+          <input type="radio" name="lang" value="original" onchange="pickLang(this)">
+          <span class="opt-name">Keep Original Language</span>
+          <span class="opt-desc">Transcribe as spoken</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="field-label">Custom Instructions <span style="color:var(--text-3)">(optional)</span></label>
+      <textarea id="customInstr" placeholder="e.g. This is a client briefing for a product shoot. Extract the key requirements, timeline, and any budget details mentioned."></textarea>
+    </div>
+  </div>
+
+  <!-- Process button -->
+  <button class="process-btn" id="processBtn" onclick="runProcess()" disabled>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+    Process Video
+  </button>
+
+  <div id="errBox"></div>
+
+  <!-- Progress card -->
+  <div class="card fade" id="progressCard" style="display:none; margin-top:14px;">
+    <div class="card-title" style="margin-bottom:18px;">Processing…</div>
+    <div class="progress-steps">
+      <div class="p-step" id="ps-prep">
+        <div class="p-icon" id="pi-prep">1</div>
+        <div>
+          <div class="p-label">Preparing file</div>
+          <div class="p-sub">Reading video for upload</div>
+        </div>
+      </div>
+      <div class="p-step" id="ps-tx">
+        <div class="p-icon" id="pi-tx">2</div>
+        <div>
+          <div class="p-label">Transcribing</div>
+          <div class="p-sub">OpenAI Whisper — speech to text</div>
+        </div>
+      </div>
+      <div class="p-step" id="ps-sum">
+        <div class="p-icon" id="pi-sum">3</div>
+        <div>
+          <div class="p-label">Summarising</div>
+          <div class="p-sub" id="sumModelLabel">Generating structured summary</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results card -->
+  <div class="card fade" id="resultsCard" style="display:none; margin-top:14px;">
+    <div class="card-title" style="margin-bottom:20px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      Done
+    </div>
+
+    <div class="result-block">
+      <div class="result-head">
+        <div class="result-label">Summary</div>
+        <button class="copy-btn" id="copySumBtn" onclick="copyEl('summaryOut', this)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          Copy
+        </button>
+      </div>
+      <div class="result-text" id="summaryOut">—</div>
+    </div>
+
+    <hr class="divider">
+
+    <div class="result-block">
+      <div class="result-head">
+        <div class="result-label">Full Transcript</div>
+        <button class="copy-btn" id="copyTxBtn" onclick="copyEl('transcriptOut', this)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          Copy
+        </button>
+      </div>
+      <div class="result-text" id="transcriptOut">—</div>
+    </div>
+
+    <button class="copy-all-btn" onclick="copyAll()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+      Copy Everything for LLM
+    </button>
+  </div>
+
+  <div class="footer">
+    VideoScribe · Made for GradePixel<br>
+    Your API keys never leave your browser.
+  </div>
+
+</div><!-- /container -->
+
+<script>
+  // ── State ─────────────────────────────────────────────────────────────────
+  let currentFile = null;
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  window.addEventListener('load', () => {
+    const ok = loadKeys();
+    if (!ok) {
+      openKeys(); // open form if no keys saved
+    }
+    checkProcessBtn();
+  });
+
+  // ── Keys ──────────────────────────────────────────────────────────────────
+  function loadKeys() {
+    const ok = localStorage.getItem('openai_key');
+    const px = localStorage.getItem('perplexity_key');
+    if (ok) document.getElementById('openaiKey').value = ok;
+    if (px) document.getElementById('perplexityKey').value = px;
+    if (ok) {
+      document.getElementById('keysOk').style.display = 'flex';
+      return true;
+    }
+    return false;
+  }
+
+  function openKeys() {
+    document.getElementById('keysForm').classList.add('open');
+    document.getElementById('keysOk').style.display = 'none';
+    document.getElementById('keysToggleBtn').textContent = 'Close ▴';
+  }
+
+  function toggleKeys() {
+    const form = document.getElementById('keysForm');
+    const isOpen = form.classList.contains('open');
+    if (isOpen) {
+      form.classList.remove('open');
+      const saved = !!localStorage.getItem('openai_key');
+      document.getElementById('keysOk').style.display = saved ? 'flex' : 'none';
+      document.getElementById('keysToggleBtn').textContent = 'Configure ▾';
+    } else {
+      openKeys();
+    }
+  }
+
+  function saveKeys() {
+    const ok = document.getElementById('openaiKey').value.trim();
+    const px = document.getElementById('perplexityKey').value.trim();
+    if (!ok) { showErr('OpenAI API key is required.'); return; }
+    localStorage.setItem('openai_key', ok);
+    if (px) localStorage.setItem('perplexity_key', px);
+    else localStorage.removeItem('perplexity_key');
+    clearErr();
+    toggleKeys();
+    checkProcessBtn();
+  }
+
+  function toggleVis(id) {
+    const el = document.getElementById(id);
+    el.type = el.type === 'password' ? 'text' : 'password';
+  }
+
+  // ── File handling ─────────────────────────────────────────────────────────
+  function onDragOver(e) {
+    e.preventDefault();
+    document.getElementById('uploadZone').classList.add('over');
+  }
+  function onDragLeave(e) {
+    document.getElementById('uploadZone').classList.remove('over');
+  }
+  function onDrop(e) {
+    e.preventDefault();
+    document.getElementById('uploadZone').classList.remove('over');
+    const f = e.dataTransfer.files[0];
+    if (f) setFile(f);
+  }
+  function onFileSelect(e) {
+    const f = e.target.files[0];
+    if (f) setFile(f);
+  }
+
+  function setFile(f) {
+    const ext = f.name.split('.').pop().toLowerCase();
+    if (!['mp4','mov'].includes(ext)) {
+      showErr('Please upload a .mp4 or .mov file.'); return;
+    }
+    clearErr();
+
+    const over25 = f.size > 25 * 1024 * 1024;
+    document.getElementById('sizeWarn').style.display = over25 ? 'flex' : 'none';
+    if (over25) { currentFile = null; checkProcessBtn(); return; }
+
+    currentFile = f;
+    const url = URL.createObjectURL(f);
+    document.getElementById('videoPlayer').src = url;
+    document.getElementById('vidName').textContent = f.name;
+    document.getElementById('vidSize').textContent = fmtSize(f.size);
+    document.getElementById('videoPreview').style.display = 'block';
+    document.getElementById('uploadZone').style.display = 'none';
+    checkProcessBtn();
+  }
+
+  function removeFile() {
+    currentFile = null;
+    document.getElementById('videoPlayer').src = '';
+    document.getElementById('videoPreview').style.display = 'none';
+    document.getElementById('uploadZone').style.display = 'block';
+    document.getElementById('fileInput').value = '';
+    document.getElementById('sizeWarn').style.display = 'none';
+    checkProcessBtn();
+  }
+
+  // ── Options ───────────────────────────────────────────────────────────────
+  function pickOpt(radio) {
+    document.querySelectorAll('input[name="style"]').forEach(r => r.closest('.opt').classList.remove('sel'));
+    radio.closest('.opt').classList.add('sel');
+  }
+
+  function pickLang(radio) {
+    document.querySelectorAll('input[name="lang"]').forEach(r => r.closest('.opt').classList.remove('sel'));
+    radio.closest('.opt').classList.add('sel');
+  }
+
+  // ── Button state ──────────────────────────────────────────────────────────
+  function checkProcessBtn() {
+    const hasKey  = !!localStorage.getItem('openai_key') ||
+                    !!document.getElementById('openaiKey').value.trim();
+    const hasFile = !!currentFile;
+    document.getElementById('processBtn').disabled = !(hasKey && hasFile);
+  }
+
+  // ── Main process ──────────────────────────────────────────────────────────
+  async function runProcess() {
+    const openaiKey = localStorage.getItem('openai_key') ||
+                      document.getElementById('openaiKey').value.trim();
+    const pxKey     = localStorage.getItem('perplexity_key') ||
+                      document.getElementById('perplexityKey').value.trim();
+
+    if (!openaiKey) { showErr('OpenAI API key is required.'); return; }
+    if (!currentFile) { showErr('Please upload a video first.'); return; }
+
+    clearErr();
+    document.getElementById('processBtn').disabled = true;
+    document.getElementById('resultsCard').style.display = 'none';
+    document.getElementById('progressCard').style.display = 'block';
+    document.getElementById('sumModelLabel').textContent =
+      pxKey ? 'Perplexity — generating summary' : 'OpenAI GPT-4o mini — generating summary';
+    document.getElementById('progressCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    try {
+      stepActive('prep');
+      await pause(400);
+      stepDone('prep');
+
+      stepActive('tx');
+      const transcript = await transcribe(currentFile, openaiKey);
+      stepDone('tx');
+
+      stepActive('sum');
+      const summary = await summarise(transcript, openaiKey, pxKey);
+      stepDone('sum');
+
+      document.getElementById('transcriptOut').textContent = transcript;
+      document.getElementById('summaryOut').textContent    = summary;
+      document.getElementById('resultsCard').style.display = 'block';
+      document.getElementById('resultsCard').scrollIntoView({ behavior: 'smooth' });
+
+    } catch (err) {
+      showErr(err.message || 'Something went wrong. Check your API key and try again.');
+      console.error(err);
+    } finally {
+      document.getElementById('processBtn').disabled = false;
+      checkProcessBtn();
+    }
+  }
+
+  // ── Transcription ─────────────────────────────────────────────────────────
+  async function transcribe(file, apiKey) {
+    const translateToEnglish = document.querySelector('input[name="lang"]:checked')?.value === 'english';
+
+    // Use /translations endpoint to always get English output,
+    // or /transcriptions to keep the original spoken language.
+    const endpoint = translateToEnglish
+      ? 'https://api.openai.com/v1/audio/translations'
+      : 'https://api.openai.com/v1/audio/transcriptions';
+
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('model', 'whisper-1');
+    form.append('response_format', 'text');
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}` },
+      body: form
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(`Whisper error: ${err.error?.message || res.statusText}`);
+    }
+    return await res.text();
+  }
+
+  // ── Summarisation ─────────────────────────────────────────────────────────
+  async function summarise(transcript, openaiKey, pxKey) {
+    const style = document.querySelector('input[name="style"]:checked')?.value || 'concise';
+    const custom = document.getElementById('customInstr').value.trim();
+
+    const styleMap = {
+      concise:  'Write a concise summary covering the key points and main takeaways.',
+      detailed: 'Write a thorough summary covering all topics, context, and notable details.',
+      bullets:  'Summarise using clear bullet points, grouped by topic. No prose paragraphs.',
+      actions:  'Extract only actionable items, decisions, and follow-ups. Group by owner if possible.'
+    };
+
+    const system = `You are a precise, professional content summariser. ${styleMap[style]} Format the output cleanly so it can be pasted directly into an AI assistant as context.`;
+    const user   = `${custom ? custom + '\n\n' : ''}Transcript:\n\n${transcript}`;
+
+    if (pxKey) {
+      return await callPerplexity(system, user, pxKey);
+    }
+    return await callOpenAI(system, user, openaiKey);
+  }
+
+  async function callPerplexity(system, user, apiKey) {
+    const res = await fetch('https://api.perplexity.ai/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'sonar',
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user',   content: user   }
+        ],
+        max_tokens: 1500,
+        temperature: 0.2
+      })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(`Perplexity error: ${err.error?.message || res.statusText}`);
+    }
+    const data = await res.json();
+    return data.choices[0].message.content;
+  }
+
+  async function callOpenAI(system, user, apiKey) {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user',   content: user   }
+        ],
+        max_tokens: 1500,
+        temperature: 0.2
+      })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(`OpenAI error: ${err.error?.message || res.statusText}`);
+    }
+    const data = await res.json();
+    return data.choices[0].message.content;
+  }
+
+  // ── Progress helpers ──────────────────────────────────────────────────────
+  function stepActive(key) {
+    const step = document.getElementById(`ps-${key}`);
+    const icon = document.getElementById(`pi-${key}`);
+    step.classList.add('active'); step.classList.remove('done');
+    icon.innerHTML = '<div class="spin"></div>';
+  }
+  function stepDone(key) {
+    const step = document.getElementById(`ps-${key}`);
+    const icon = document.getElementById(`pi-${key}`);
+    step.classList.remove('active'); step.classList.add('done');
+    icon.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>`;
+  }
+
+  // ── Copy helpers ──────────────────────────────────────────────────────────
+  async function copyEl(id, btn) {
+    const txt = document.getElementById(id).textContent;
+    await navigator.clipboard.writeText(txt);
+    const orig = btn.innerHTML;
+    btn.classList.add('ok');
+    btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg> Copied!`;
+    setTimeout(() => { btn.classList.remove('ok'); btn.innerHTML = orig; }, 2000);
+  }
+
+  async function copyAll() {
+    const sum = document.getElementById('summaryOut').textContent;
+    const tx  = document.getElementById('transcriptOut').textContent;
+    const combined = `# Summary\n\n${sum}\n\n---\n\n# Full Transcript\n\n${tx}`;
+    await navigator.clipboard.writeText(combined);
+    const btn = document.querySelector('.copy-all-btn');
+    const orig = btn.innerHTML;
+    btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Copied to clipboard!`;
+    setTimeout(() => { btn.innerHTML = orig; }, 2200);
+  }
+
+  // ── Alert helpers ─────────────────────────────────────────────────────────
+  function showErr(msg) {
+    document.getElementById('errBox').innerHTML = `
+      <div class="alert alert-err">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span>${msg}</span>
+      </div>`;
+  }
+  function clearErr() { document.getElementById('errBox').innerHTML = ''; }
+
+  // ── Utils ─────────────────────────────────────────────────────────────────
+  function fmtSize(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
+    return (b/(1024*1024)).toFixed(1) + ' MB';
+  }
+  function pause(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
